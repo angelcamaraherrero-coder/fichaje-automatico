@@ -1,0 +1,77 @@
+# Fichaje automático
+
+Ficha por ti en el portal de fichaje (`knorr-bremse-railsystemsespana.vpcloud.es`) a las horas que le indiques: entrada, salida, comida, viajes y el resto de incidencias del «Fichaje Manual».
+
+Funciona como un **Worker de Cloudflare** (gratis): se despierta cada minuto, mira la hora de España y, si toca, inicia sesión en el portal y pulsa el botón correspondiente. Tiene un **panel web para el móvil** donde configuras todo.
+
+<img src="docs/panel.png" width="300" alt="Panel">
+
+## Qué puedes hacer desde el panel
+
+- **Horario programado**: cada fichaje tiene hora, tipo (Entrada, Salida, Inicio/Fin Comida, Viajes…), días de la semana y lugar (Presencial/Teletrabajo). Por ejemplo, puedes tener un horario de viernes distinto.
+- **Activar / Pausar** todo el fichaje automático. Empieza **en pausa**: revisa el horario y actívalo tú.
+- **Hoy no fichar**: un toque para saltarte el día de hoy.
+- **Días sin fichar**: vacaciones, festivos y bajas.
+- **Fichar ahora**: un fichaje manual inmediato, pidiendo confirmación.
+- **Fichajes en el portal**: consulta lo que tiene registrado el portal hoy.
+- **Registro**: todos los fichajes que ha hecho la herramienta, con la respuesta del portal.
+- **Avisos al móvil** (opcional, con la app gratuita [ntfy](https://ntfy.sh)): un aviso en cada fichaje, y otro destacado si alguno falla para que fiches a mano.
+
+> ⚠️ Ficha **siempre** a las horas programadas, salvo los días marcados. Si un día no vas a trabajar (enfermedad, vacaciones, un imprevisto…), márcalo o pausa el fichaje. El registro de jornada es un documento legal.
+
+## Puesta en marcha (una vez, desde tu ordenador)
+
+Necesitas [Node.js](https://nodejs.org) y tu cuenta de Cloudflare (la misma de la app angel-andrea).
+
+```bash
+git clone https://github.com/angelcamaraherrero-coder/fichaje-automatico
+cd fichaje-automatico
+npm install
+npx wrangler login                 # abre el navegador para entrar en Cloudflare
+
+# Secretos: te los pide uno a uno y se guardan cifrados en Cloudflare (nunca en el código)
+npx wrangler secret put KB_USER    # tu usuario del portal
+npx wrangler secret put KB_PASS    # tu contraseña del portal
+npx wrangler secret put PANEL_PIN  # una clave larga para entrar al panel
+
+npx wrangler deploy                # publica; la primera vez crea también el almacenamiento KV
+```
+
+Al terminar te dará la dirección del panel, algo como `https://fichaje-automatico.<tu-cuenta>.workers.dev`. Ábrela en el móvil y usa «Añadir a pantalla de inicio» para tenerla como una app.
+
+Si `wrangler deploy` se queja del espacio KV, créalo a mano y pega el `id` en `wrangler.jsonc`:
+
+```bash
+npx wrangler kv namespace create FICHAJE
+```
+
+### Avisos en el móvil (opcional)
+
+1. Instala la app **ntfy** y suscríbete a un tema con un nombre difícil de adivinar, por ejemplo `fichaje-angel-8f3k2q`.
+2. `npx wrangler secret put NTFY_TOPIC` y escribe ese mismo nombre.
+3. En el panel pulsa «Probar aviso al móvil».
+
+### Comprobar el acceso al portal sin fichar
+
+```bash
+KB_USER=... KB_PASS=... npm run probar     # inicia sesión y lista los fichajes de hoy
+```
+
+Después de publicar, pulsa **Consultar** en el panel. Si ves tus fichajes, Cloudflare llega al portal sin problema.
+
+## Cambiar la contraseña
+
+Si cambias la contraseña del portal, actualízala con `npx wrangler secret put KB_PASS`. No hace falta volver a publicar.
+
+## Cómo funciona por dentro
+
+| Archivo | Qué hace |
+|---|---|
+| `src/kb.js` | Cliente del portal: login (envía el SHA-512 de la contraseña, como la web), fichar e historial |
+| `src/index.js` | Worker: tarea de cada minuto, API del panel (protegida con `PANEL_PIN`) y avisos |
+| `src/panel.js` | Panel web |
+| `test/` | Pruebas con un portal simulado (`npm test`); nunca fichan de verdad |
+
+Si un fichaje falla por la red, lo reintenta hasta 3 veces en el mismo minuto. Si el portal lo **rechaza**, no reintenta (podría duplicarlo): lo anota como error y te avisa.
+
+Si el portal cambia su web (otros botones, otro login), puede dejar de funcionar. El aviso de error de ntfy te lo dirá.

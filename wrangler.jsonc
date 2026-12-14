@@ -1,0 +1,13 @@
+// Worker de Cloudflare (plan gratuito): panel web + fichaje automático.
+{
+  "name": "fichaje-automatico",
+  "main": "src/index.js",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  // Se ejecuta cada minuto; el propio Worker decide si toca fichar (hora de España).
+  "triggers": { "crons": ["* * * * *"] },
+  // Guarda el horario y el registro. Wrangler crea el espacio KV la primera vez que publicas.
+  "kv_namespaces": [{ "binding": "FICHAJE" }],
+  "observability": { "enabled": true }
+}

@@ -1,0 +1,5 @@
+# Copia este archivo como .dev.vars para probar en local (npm run dev). No lo subas a git.
+KB_USER=tu_usuario
+KB_PASS=tu_contraseña
+PANEL_PIN=una-clave-larga-para-el-panel
+# NTFY_TOPIC=un-nombre-dificil-de-adivinar

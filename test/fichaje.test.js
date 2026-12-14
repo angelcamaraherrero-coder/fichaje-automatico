@@ -1,0 +1,117 @@
+// Pruebas con un portal simulado: nunca se conecta al portal real.
+import { test, beforeEach } from 'node:test';
+import assert from 'node:assert/strict';
+import worker, { tick, validarConfig, ahoraMadrid } from '../src/index.js';
+
+// --- KV en memoria ---
+function kv() {
+  const m = new Map();
+  return {
+    async get(k, t) { const v = m.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; },
+    async put(k, v) { m.set(k, v); },
+  };
+}
+
+// --- portal simulado ---
+let llamadas;
+let respuestaFichaje;
+beforeEach(() => {
+  llamadas = [];
+  respuestaFichaje = '0|Fichaje realizado correctamente';
+  globalThis.fetch = async (url, init = {}) => {
+    const u = String(url);
+    llamadas.push({ url: u, method: init.method || 'GET', body: init.body });
+    const h = (extra = {}) => new Headers(extra);
+    if (u.endsWith('/inc/procesa_dao.php')) {
+      return new Response('', { status: 302, headers: h({ location: '../gest/index.php', 'set-cookie': 'sec_session_id=abc; path=/' }) });
+    }
+    if (u.endsWith('/common/save_elem.php')) return new Response('\r\n' + respuestaFichaje, { status: 200 });
+    if (u.includes('ntfy.sh')) return new Response('ok');
+    return new Response('<html></html>', { status: 200, headers: h({ 'set-cookie': 'sec_session_id=xyz; path=/' }) });
+  };
+});
+
+const env = () => ({ FICHAJE: kv(), KB_USER: 'u', KB_PASS: 'secreta', PANEL_PIN: 'clave-larga' });
+// Lunes 14-12-2026 08:00 en Madrid = 07:00 UTC (invierno)
+const LUNES_8 = new Date('2026-12-14T07:00:00Z');
+
+async function conConfig(e, config) {
+  await e.FICHAJE.put('config', JSON.stringify(validarConfig(config)));
+}
+const fichajes = () => llamadas.filter((l) => l.url.endsWith('save_elem.php'));
+
+test('hora de Madrid con cambio de horario', () => {
+  assert.deepEqual(ahoraMadrid(LUNES_8), { fecha: '2026-12-14', hora: '08:00', dia: 1 });
+  assert.equal(ahoraMadrid(new Date('2026-07-01T06:30:00Z')).hora, '08:30'); // verano UTC+2
+});
+
+test('ficha a la hora programada con el JSON que espera el portal', async () => {
+  const e = env();
+  await conConfig(e, { activo: true, fichajes: [{ hora: '08:00', tipo: '10_1', ubicacion: '2', dias: [1] }] });
+  await tick(e, LUNES_8);
+  assert.equal(fichajes().length, 1);
+  assert.deepEqual(JSON.parse(fichajes()[0].body), {
+    op: 5, sub: 37, tipo_incidencia: '10_1', informacion_adicional: '', id_centros: '', id_ubicacion_fichaje: '2',
+  });
+  const log = await e.FICHAJE.get('log', 'json');
+  assert.equal(log[0].ok, true);
+  assert.equal(log[0].mensaje, 'Fichaje realizado correctamente');
+});
+
+test('el login envía el SHA-512 de la contraseña y nunca la contraseña', async () => {
+  const e = env();
+  await conConfig(e, { activo: true, fichajes: [{ hora: '08:00', tipo: '10_1', dias: [1] }] });
+  await tick(e, LUNES_8);
+  const login = new URLSearchParams(llamadas.find((l) => l.url.endsWith('procesa_dao.php')).body);
+  assert.equal(login.get('password'), '');
+  assert.match(login.get('p'), /^[0-9a-f]{128}$/);
+  assert.ok(!String(login).includes('secreta'));
+});
+
+test('no ficha si está en pausa, en otro día, otra hora o en vacaciones', async () => {
+  const base = { fichajes: [{ hora: '08:00', tipo: '10_1', dias: [1] }] };
+  for (const [config, cuando] of [
+    [{ ...base, activo: false }, LUNES_8],
+    [{ ...base, activo: true }, new Date('2026-12-15T07:00:00Z')], // martes
+    [{ ...base, activo: true }, new Date('2026-12-14T07:01:00Z')], // 08:01
+    [{ ...base, activo: true, vacaciones: ['2026-12-14'] }, LUNES_8],
+  ]) {
+    const e = env();
+    await conConfig(e, config);
+    await tick(e, cuando);
+  }
+  assert.equal(fichajes().length, 0);
+});
+
+test('si el portal rechaza el fichaje no reintenta y lo anota como error', async () => {
+  const e = env();
+  respuestaFichaje = '1|Accion no valida';
+  await conConfig(e, { activo: true, fichajes: [{ hora: '08:00', tipo: '10_2', dias: [1] }] });
+  await tick(e, LUNES_8);
+  assert.equal(fichajes().length, 1);
+  const log = await e.FICHAJE.get('log', 'json');
+  assert.equal(log[0].ok, false);
+  assert.match(log[0].mensaje, /Accion no valida/);
+});
+
+test('validación del horario', () => {
+  assert.throws(() => validarConfig({ fichajes: [{ hora: '25:00', tipo: '10_1', dias: [1] }] }), /Hora no válida/);
+  assert.throws(() => validarConfig({ fichajes: [{ hora: '08:00', tipo: '99_9', dias: [1] }] }), /Tipo no válido/);
+  assert.throws(() => validarConfig({ fichajes: [{ hora: '08:00', tipo: '10_1', dias: [] }] }), /al menos un día/);
+  const c = validarConfig({ activo: 1, fichajes: [{ hora: '17:00', tipo: '10_2', dias: [5, 1, 1] }, { hora: '08:00', tipo: '10_1', dias: [1] }], vacaciones: ['2026-12-24', 'x'] });
+  assert.deepEqual(c.fichajes.map((f) => f.hora), ['08:00', '17:00']);
+  assert.deepEqual(c.fichajes[1].dias, [1, 5]);
+  assert.deepEqual(c.vacaciones, ['2026-12-24']);
+});
+
+test('la API exige la clave del panel', async () => {
+  const e = env();
+  const mal = await worker.fetch(new Request('https://x/api/estado', { headers: { 'x-pin': 'nop' } }), e);
+  assert.equal(mal.status, 401);
+  const bien = await worker.fetch(new Request('https://x/api/estado', { headers: { 'x-pin': 'clave-larga' } }), e);
+  assert.equal(bien.status, 200);
+  const d = await bien.json();
+  assert.equal(d.config.activo, false); // empieza en pausa
+  const html = await worker.fetch(new Request('https://x/'), e);
+  assert.ok(!(await html.text()).includes('secreta'));
+});

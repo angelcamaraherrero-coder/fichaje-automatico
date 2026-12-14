@@ -8,7 +8,7 @@ Funciona como un **Worker de Cloudflare** (gratis): se despierta cada minuto, mi
 
 ## Qué puedes hacer desde el panel
 
-- **Horario programado**: cada fichaje tiene hora, tipo (Entrada, Salida, Inicio/Fin Comida, Viajes…), días de la semana y lugar (Presencial/Teletrabajo). Por ejemplo, puedes tener un horario de viernes distinto.
+- **Horario programado**: cada fichaje tiene hora, tipo (Entrada, Salida, Inicio/Fin Comida, Descansos…), días de la semana y lugar (Presencial/Teletrabajo). Por ejemplo, puedes tener un horario de viernes distinto.
 - **Activar / Pausar** todo el fichaje automático. Empieza **en pausa**: revisa el horario y actívalo tú.
 - **Hoy no fichar**: un toque para saltarte el día de hoy.
 - **Días sin fichar**: vacaciones, festivos y bajas.

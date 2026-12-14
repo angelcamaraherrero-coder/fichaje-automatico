@@ -86,6 +86,7 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
         <select id="manUbi"></select>
       </div>
       <button class="grande" id="manBtn" style="margin-top:10px">Fichar ahora</button>
+      <p class="gris oculto" id="viajeHecho" style="margin:8px 0 0">Hoy ya se fichó «Viaje»: no se fichará nada más automáticamente.</p>
     </section>
 
     <section>
@@ -95,6 +96,17 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
         <button class="sec" id="anadir">+ Añadir fichaje</button>
         <button id="guardar" style="margin-left:auto">Guardar horario</button>
       </div>
+      <p class="gris" style="margin:10px 0 0">Inicio y Fin Comida en <b>Presencial</b> para que cuente el ticket restaurant. Si no corresponde ticket, usa «Comida sin ticket».</p>
+    </section>
+
+    <section>
+      <h2>Días de viaje</h2>
+      <p class="gris" style="margin:0 0 8px">Ese día solo se pulsa «Viaje», una vez, a la hora de tu primer fichaje (entre 07:00 y 19:00), y no se ficha nada más. En fin de semana o festivo necesitas antes un cambio de horario aprobado.</p>
+      <div class="fila">
+        <input type="date" id="viaFecha">
+        <button class="sec" id="viaAdd">Añadir</button>
+      </div>
+      <div class="chips" id="vias"></div>
     </section>
 
     <section>
@@ -149,7 +161,7 @@ async function cargar() {
   pintar();
 }
 
-function opcionesTipos(sel) { return Object.entries(S.tipos).map(([k, v]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
+function opcionesTipos(sel, sinViaje) { return Object.entries(S.tipos).filter(([k]) => !(sinViaje && k === '32_2')).map(([k, v]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
 function opcionesUbi(sel) { return Object.entries(S.ubicaciones).map(([k, v]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
 
 function proximo() {
@@ -160,6 +172,13 @@ function proximo() {
     const d = new Date(base.getTime() + i * 864e5);
     const f = d.toISOString().slice(0, 10), dia = ((d.getUTCDay() + 6) % 7) + 1;
     if (c.vacaciones.includes(f)) continue;
+    if (i === 0 && S.viajeHecho) continue;
+    if (c.viajes.includes(f)) {
+      const primera = c.fichajes.filter((x) => x.dias.includes(dia)).map((x) => x.hora).sort()[0] || '08:00';
+      const h = primera < '07:00' ? '07:00' : primera > '19:00' ? '19:00' : primera;
+      if (i > 0 || h > a.hora) return 'Próximo: Viaje ' + (i === 0 ? 'hoy' : i === 1 ? 'mañana' : f.split('-').reverse().join('/')) + ' a las ' + h;
+      continue;
+    }
     const p = c.fichajes.filter((x) => x.dias.includes(dia) && (i > 0 || x.hora > a.hora))[0];
     if (p) {
       const cuando = i === 0 ? 'hoy' : i === 1 ? 'mañana' : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -185,13 +204,16 @@ function pintar() {
   $('progs').innerHTML = c.fichajes.length ? c.fichajes.map((f, i) =>
     '<div class="prog" data-i="' + i + '">' +
       '<div class="fila"><input type="time" class="hora" value="' + f.hora + '" required>' +
-      '<select class="tipo">' + opcionesTipos(f.tipo) + '</select></div>' +
+      '<select class="tipo">' + opcionesTipos(f.tipo, true) + '</select></div>' +
       '<div class="fila"><div class="dias">' + DIAS.map((d, j) => '<label><input type="checkbox" value="' + (j + 1) + '"' + (f.dias.includes(j + 1) ? ' checked' : '') + '><span>' + d + '</span></label>').join('') + '</div>' +
       '<select class="ubi">' + opcionesUbi(f.ubicacion) + '</select>' +
       '<button class="peligro borrar" title="Borrar">✕</button></div>' +
     '</div>').join('') : '<p class="gris">No hay fichajes programados.</p>';
 
   $('vacs').innerHTML = c.vacaciones.map((d) => '<span class="chip">' + d.split('-').reverse().join('/') + '<button data-d="' + d + '">✕</button></span>').join('') || '<span class="gris">Ninguno</span>';
+
+  $('vias').innerHTML = c.viajes.map((d) => '<span class="chip">' + d.split('-').reverse().join('/') + '<button data-d="' + d + '">✕</button></span>').join('') || '<span class="gris">Ninguno</span>';
+  $('viajeHecho').classList.toggle('oculto', !S.viajeHecho);
 
   $('log').innerHTML = S.log.length ? S.log.slice(0, 30).map((l) =>
     '<li><span class="' + (l.ok ? 'ok' : 'err') + '">' + (l.ok ? '✔' : '✘') + ' ' + esc(l.nombre) + '</span> <span class="gris">· ' + esc(l.cuando) + ' · ' + esc(l.origen) + '</span><br><span class="gris">' + esc(l.mensaje) + '</span></li>').join('')
@@ -232,9 +254,13 @@ $('progs').onclick = (e) => { if (e.target.classList.contains('borrar')) { S.con
 $('vacAdd').onclick = () => seguro(() => { const d = $('vacFecha').value; if (!d) throw new Error('Elige una fecha'); return guardar({ vacaciones: [...S.config.vacaciones, d] }, 'Día añadido'); });
 $('vacs').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ vacaciones: S.config.vacaciones.filter((x) => x !== d) }, 'Día quitado')); };
 
+$('viaAdd').onclick = () => seguro(() => { const d = $('viaFecha').value; if (!d) throw new Error('Elige una fecha'); return guardar({ viajes: [...S.config.viajes, d] }, 'Día de viaje añadido'); });
+$('vias').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ viajes: S.config.viajes.filter((x) => x !== d) }, 'Día de viaje quitado')); };
+
 $('manBtn').onclick = () => seguro(async () => {
   const tipo = $('manTipo').value, nombre = S.tipos[tipo];
-  if (!confirm('¿Fichar «' + nombre + '» ahora en el portal?')) return;
+  const extra = tipo === '32_2' ? '\\n\\nDespués no se fichará nada más hoy (ni automático).' : '';
+  if (!confirm('¿Fichar «' + nombre + '» ahora en el portal?' + extra)) return;
   $('manBtn').disabled = true;
   try { const r = await llamar('/api/fichar', { method: 'POST', body: JSON.stringify({ tipo, ubicacion: $('manUbi').value }) }); aviso('✔ ' + nombre + ': ' + r.mensaje, 6000); }
   finally { $('manBtn').disabled = false; S = await llamar('/api/estado'); pintar(); }
@@ -250,7 +276,7 @@ $('verHist').onclick = () => seguro(async () => {
 $('probarAviso').onclick = () => seguro(async () => { await llamar('/api/probar-aviso', { method: 'POST' }); aviso('Aviso enviado'); });
 
 if (pin) cargar().catch(() => mostrarLogin()); else mostrarLogin();
-setInterval(() => { if (S) llamar('/api/estado').then((d) => { const editando = document.activeElement && document.activeElement.closest('.prog'); S.ahora = d.ahora; S.log = d.log; if (!editando) { $('proximo').textContent = proximo(); } }).catch(() => {}); }, 60000);
+setInterval(() => { if (S) llamar('/api/estado').then((d) => { const editando = document.activeElement && document.activeElement.closest('.prog'); S.ahora = d.ahora; S.log = d.log; S.viajeHecho = d.viajeHecho; if (!editando) { $('proximo').textContent = proximo(); } }).catch(() => {}); }, 60000);
 </script>
 </body>
 </html>`;

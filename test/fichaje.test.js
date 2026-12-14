@@ -1,7 +1,7 @@
 // Pruebas con un portal simulado: nunca se conecta al portal real.
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { tick, validarConfig, ahoraMadrid } from '../src/index.js';
+import worker, { tick, validarConfig, ahoraMadrid, horaViaje } from '../src/index.js';
 
 // --- KV en memoria ---
 function kv() {
@@ -114,4 +114,43 @@ test('la API exige la clave del panel', async () => {
   assert.equal(d.config.activo, false); // empieza en pausa
   const html = await worker.fetch(new Request('https://x/'), e);
   assert.ok(!(await html.text()).includes('secreta'));
+});
+
+// ---- Viajes (manual: un solo «Viaje», de 07:00 a 19:00, y nada más ese día) ----
+const HORARIO = [
+  { hora: '08:00', tipo: '10_1', dias: [1] },
+  { hora: '17:30', tipo: '10_2', dias: [1] },
+];
+const minuto = (hhmm) => new Date(`2026-12-14T${String(Number(hhmm.slice(0, 2)) - 1).padStart(2, '0')}:${hhmm.slice(3)}:00Z`);
+
+test('día de viaje: solo ficha «Viaje» a la hora del primer fichaje', async () => {
+  const e = env();
+  await conConfig(e, { activo: true, fichajes: HORARIO, viajes: ['2026-12-14'] });
+  await tick(e, minuto('08:00'));
+  await tick(e, minuto('17:30'));
+  assert.equal(fichajes().length, 1);
+  assert.equal(JSON.parse(fichajes()[0].body).tipo_incidencia, '32_2');
+});
+
+test('la hora del viaje se ajusta a 07:00–19:00', () => {
+  const c = (hora) => validarConfig({ fichajes: [{ hora, tipo: '10_1', dias: [1] }] });
+  assert.equal(horaViaje(c('06:30'), 1), '07:00');
+  assert.equal(horaViaje(c('09:15'), 1), '09:15');
+  assert.equal(horaViaje(c('20:00'), 1), '19:00');
+  assert.equal(horaViaje(c('09:15'), 6), '08:00'); // sin horario ese día
+});
+
+test('tras fichar «Viaje» a mano no se ficha nada más ese día', async () => {
+  const e = env();
+  await conConfig(e, { activo: true, fichajes: HORARIO });
+  await e.FICHAJE.put('log', JSON.stringify([{ cuando: '2026-12-14 10:00', tipo: '32_2', ok: true }]));
+  await tick(e, minuto('17:30'));
+  assert.equal(fichajes().length, 0);
+  // al día siguiente vuelve a la normalidad
+  await tick(e, new Date('2026-12-21T07:00:00Z'));
+  assert.equal(fichajes().length, 1);
+});
+
+test('el «Viaje» no se puede programar en el horario', () => {
+  assert.throws(() => validarConfig({ fichajes: [{ hora: '08:00', tipo: '32_2', dias: [1] }] }), /Días de viaje/);
 });

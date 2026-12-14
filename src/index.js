@@ -13,6 +13,11 @@ import { PANEL_HTML } from './panel.js';
 
 const ZONA = 'Europe/Madrid';
 const MAX_LOG = 100;
+const VIAJE = '32_2';
+// Según el manual: el botón «Viaje» se pulsa una sola vez, entre las 07:00 y las 19:00,
+// y después no se ficha nada más ese día.
+const VIAJE_DESDE = '07:00';
+const VIAJE_HASTA = '19:00';
 
 const CONFIG_INICIAL = {
   activo: false, // empieza en pausa hasta que revises el horario
@@ -24,6 +29,7 @@ const CONFIG_INICIAL = {
     { id: 'a5', hora: '15:00', tipo: '10_2', ubicacion: '1', dias: [5] },
   ],
   vacaciones: [],
+  viajes: [],
 };
 
 // ---------- utilidades ----------
@@ -49,7 +55,20 @@ export function ahoraMadrid(d = new Date()) {
 }
 
 async function leerConfig(env) {
-  return (await env.FICHAJE.get('config', 'json')) || structuredClone(CONFIG_INICIAL);
+  const c = (await env.FICHAJE.get('config', 'json')) || structuredClone(CONFIG_INICIAL);
+  c.viajes ??= [];
+  c.vacaciones ??= [];
+  return c;
+}
+
+/** Hora a la que se ficha «Viaje» un día de viaje: la del primer fichaje programado, dentro de 07:00–19:00. */
+export function horaViaje(config, dia) {
+  const primera = config.fichajes.filter((f) => f.dias.includes(dia)).map((f) => f.hora).sort()[0] || '08:00';
+  return primera < VIAJE_DESDE ? VIAJE_DESDE : primera > VIAJE_HASTA ? VIAJE_HASTA : primera;
+}
+
+function viajeHoyYaFichado(log, fecha) {
+  return log.some((l) => l.ok && l.tipo === VIAJE && l.cuando.startsWith(fecha));
 }
 
 async function leerLog(env) {
@@ -75,6 +94,10 @@ async function avisar(env, titulo, texto, error = false) {
   }
 }
 
+function fechas(lista) {
+  return [...new Set((lista || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort();
+}
+
 function validarConfig(c) {
   if (!c || typeof c !== 'object') throw new Error('Configuración vacía');
   const fichajes = Array.isArray(c.fichajes) ? c.fichajes : [];
@@ -94,8 +117,12 @@ function validarConfig(c) {
         dias,
       };
     }),
-    vacaciones: [...new Set((c.vacaciones || []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)))].sort(),
+    vacaciones: fechas(c.vacaciones),
+    viajes: fechas(c.viajes),
   };
+  for (const f of limpio.fichajes) {
+    if (f.tipo === VIAJE) throw new Error('El «Viaje» no se programa en el horario: añade el día en «Días de viaje»');
+  }
   limpio.fichajes.sort((a, b) => a.hora.localeCompare(b.hora));
   return limpio;
 }
@@ -125,7 +152,16 @@ async function tick(env, cuando = new Date()) {
   const config = await leerConfig(env);
   if (!config.activo || config.vacaciones.includes(ahora.fecha)) return;
 
-  const tocan = config.fichajes.filter((f) => f.hora === ahora.hora && f.dias.includes(ahora.dia));
+  // Si hoy ya se fichó «Viaje» (a mano o automático) no se ficha nada más.
+  if (viajeHoyYaFichado(await leerLog(env), ahora.fecha)) return;
+
+  let tocan;
+  if (config.viajes.includes(ahora.fecha)) {
+    // Día de viaje: solo el botón «Viaje», una vez.
+    tocan = horaViaje(config, ahora.dia) === ahora.hora ? [{ tipo: VIAJE, ubicacion: '1' }] : [];
+  } else {
+    tocan = config.fichajes.filter((f) => f.hora === ahora.hora && f.dias.includes(ahora.dia));
+  }
   if (!tocan.length) return;
 
   const registros = [];
@@ -137,7 +173,12 @@ async function tick(env, cuando = new Date()) {
       await avisar(env, `Fichado: ${TIPOS[f.tipo]}`, `${ahora.hora} · ${mensaje}`);
     } catch (e) {
       registros.push({ ...base, ok: false, mensaje: String(e.message || e) });
-      await avisar(env, `ERROR al fichar ${TIPOS[f.tipo]}`, `${ahora.hora} · ${e.message}. Ficha a mano.`, true);
+      await avisar(
+        env,
+        `ERROR al fichar ${TIPOS[f.tipo]}`,
+        `${ahora.hora} · ${e.message}. Ficha a mano o haz una «Solicitud Fichaje» en el portal.`,
+        true,
+      );
     }
   }
   await anotar(env, registros);
@@ -173,6 +214,7 @@ async function api(request, env, ruta) {
       return json({
         config: await leerConfig(env),
         log: await leerLog(env),
+        viajeHecho: viajeHoyYaFichado(await leerLog(env), ahoraMadrid().fecha),
         tipos: TIPOS,
         ubicaciones: UBICACIONES,
         ahora: ahoraMadrid(),
@@ -188,6 +230,14 @@ async function api(request, env, ruta) {
       const { tipo, ubicacion } = await request.json();
       if (!TIPOS[tipo]) return json({ error: 'Tipo no válido' }, 400);
       const ahora = ahoraMadrid();
+      if (tipo === VIAJE) {
+        if (ahora.hora < VIAJE_DESDE || ahora.hora > VIAJE_HASTA) {
+          return json({ error: 'El «Viaje» solo se puede fichar entre las 07:00 y las 19:00' }, 400);
+        }
+        if (viajeHoyYaFichado(await leerLog(env), ahora.fecha)) {
+          return json({ error: 'Hoy ya se fichó «Viaje»: el manual indica pulsarlo una sola vez' }, 400);
+        }
+      }
       const base = { cuando: `${ahora.fecha} ${ahora.hora}`, tipo, nombre: TIPOS[tipo], origen: 'manual' };
       try {
         const kb = new KbClient(env.KB_USER, env.KB_PASS);

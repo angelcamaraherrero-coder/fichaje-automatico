@@ -12,10 +12,18 @@ Funciona como un **Worker de Cloudflare** (gratis): se despierta cada minuto, mi
 - **Activar / Pausar** todo el fichaje automático. Empieza **en pausa**: revisa el horario y actívalo tú.
 - **Hoy no fichar**: un toque para saltarte el día de hoy.
 - **Días sin fichar**: vacaciones, festivos y bajas.
+- **Días de viaje**: ese día solo pulsa «Viaje», una vez, a la hora de tu primer fichaje (siempre entre 07:00 y 19:00), y no ficha nada más.
 - **Fichar ahora**: un fichaje manual inmediato, pidiendo confirmación.
 - **Fichajes en el portal**: consulta lo que tiene registrado el portal hoy.
 - **Registro**: todos los fichajes que ha hecho la herramienta, con la respuesta del portal.
 - **Avisos al móvil** (opcional, con la app gratuita [ntfy](https://ntfy.sh)): un aviso en cada fichaje, y otro destacado si alguno falla para que fiches a mano.
+
+## Reglas del manual de VisualPresencia que respeta
+
+- **Viajes**: el botón «Viaje» se pulsa una sola vez y dentro del horario de 07:00 a 19:00. Después no se ficha nada más, porque se descuadra el conteo de horas. La herramienta no deja programarlo en el horario normal. Tampoco lo deja fichar dos veces ni fuera de esa franja, y tras un «Viaje» (manual o automático) para el fichaje automático de ese día.
+- **Viajes en fin de semana o festivo**: antes hay que pedir un cambio de horario a «fines de semana/festivos» y que lo apruebe tu responsable. La herramienta no lo hace.
+- **Ticket restaurant**: Inicio y Fin Comida deben ir en **Presencial** para que cuente el ticket. Si no corresponde ticket (comida con proveedor, comida de Navidad…), usa «Inicio/Fin Comida sin ticket».
+- **Si falla un fichaje**: haz una «Solicitud Fichaje» en el portal o corrígelo en «Fichajes». Pasados 5 días, el cambio necesita la autorización de tu responsable.
 
 > ⚠️ Ficha **siempre** a las horas programadas, salvo los días marcados. Si un día no vas a trabajar (enfermedad, vacaciones, un imprevisto…), márcalo o pausa el fichaje. El registro de jornada es un documento legal.
 

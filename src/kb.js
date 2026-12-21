@@ -143,23 +143,134 @@ export class KbClient {
     return mensaje;
   }
 
-  /** Fichajes del día (o de la última consulta del portal): [{fecha, hora, terminal, es, incidencia}] */
-  async historial() {
-    const res = await this.req(`${BASE}/common/gen_content.php?op=5&sub=38&pag=1`, {
-      headers: this.headers({ 'X-Requested-With': 'XMLHttpRequest' }),
-    });
+  /** GET de una pantalla del portal (texto). */
+  async pantalla(path) {
+    const res = await this.req(`${BASE}${path}`, { headers: this.headers({ 'X-Requested-With': 'XMLHttpRequest' }) });
     const html = (await res.text()).trim();
     if (html.startsWith('2|')) throw new Error('Sesión caducada');
     if (html.startsWith('1|')) throw new Error(`Error del portal: ${limpiar(html.slice(2))}`);
-    const filas = [];
-    for (const tr of html.split(/<tr[^>]*>/i).slice(1)) {
-      const celdas = [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => limpiar(m[1]));
-      if (celdas.length >= 6 && /\d{2}-\d{2}-\d{4}/.test(celdas[1])) {
-        filas.push({ fecha: celdas[1], hora: celdas[2], terminal: celdas[3], es: celdas[4], incidencia: celdas[5] });
+    return html;
+  }
+
+  /** Fija el rango de fechas de las listas «Fichajes» e «Histórico bolsa» (fechas ISO). */
+  async rango(desde, hasta) {
+    await this.pantalla(`/common/set_fecha_busqueda.php?ini=${aPortal(desde)}&fin=${aPortal(hasta)}&forzar=0`);
+  }
+
+  /**
+   * Fichajes entre dos fechas ISO (máximo ~45 días: el portal muestra 50 filas por página).
+   * Devuelve los días en orden: [{fecha, teoricas, ordinarias, fichajes: [{hora, es, incidencia, terminal}]}]
+   * teoricas/ordinarias en minutos.
+   */
+  async fichajes(desde, hasta) {
+    await this.rango(desde, hasta);
+    const html = await this.pantalla('/common/gen_content.php?op=5&sub=38&pag=1');
+    const dias = new Map();
+    let actual = null;
+    for (const celdas of filasTabla(html)) {
+      if (celdas.length < 9 || !/^\d{2}:\d{2}/.test(celdas[2])) continue;
+      const m = /(\d{2})-(\d{2})-(\d{4})/.exec(celdas[1]);
+      if (m) {
+        const fecha = `${m[3]}-${m[2]}-${m[1]}`;
+        actual = { fecha, teoricas: aMinutos(celdas[6]), ordinarias: aMinutos(celdas[8]), fichajes: [] };
+        dias.set(fecha, actual);
       }
+      if (!actual) continue;
+      actual.fichajes.push({ hora: celdas[2], es: celdas[4], incidencia: celdas[5], terminal: celdas[3] });
+    }
+    const lista = [...dias.values()].sort((a, b) => a.fecha.localeCompare(b.fecha));
+    for (const d of lista) d.fichajes.sort((a, b) => a.hora.localeCompare(b.hora));
+    return lista;
+  }
+
+  /** Compatibilidad: fichajes de hoy en formato plano. */
+  async historial() {
+    const html = await this.pantalla('/common/gen_content.php?op=5&sub=38&pag=1');
+    const filas = [];
+    let fecha = '';
+    for (const c of filasTabla(html)) {
+      if (c.length < 6 || !/^\d{2}:\d{2}/.test(c[2])) continue;
+      if (c[1]) fecha = c[1];
+      filas.push({ fecha, hora: c[2], terminal: c[3], es: c[4], incidencia: c[5] });
     }
     return filas;
   }
+
+  /** Saldos de la página de inicio (minutos, pueden ser negativos). */
+  async saldos() {
+    const html = await this.pantalla('/gest/index.php');
+    const texto = limpiar(html.replace(/<script[\s\S]*?<\/script>/gi, ' '));
+    const leer = (etiqueta) => {
+      const m = new RegExp(etiqueta + '\\s*(-?)\\s*(\\d+):(\\d{2})', 'i').exec(texto);
+      return m ? (m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : null;
+    };
+    const tickets = /Acumulado tickets para pedido\s*(\d+)/i.exec(texto);
+    return {
+      flexible: leer('Saldo flexible'),
+      extras: leer('Saldo horas extras'),
+      tickets: tickets ? Number(tickets[1]) : null,
+    };
+  }
+
+  /** Histórico de la bolsa entre dos fechas ISO: [{fecha, exceso (min), estado, flexible, extras}] */
+  async bolsa(desde, hasta) {
+    await this.rango(desde, hasta);
+    // La primera carga solo «regenera la bolsa»; la segunda trae la tabla.
+    let html = await this.pantalla('/common/gen_content.php?op=5&sub=140&pag=1');
+    if (!/Historico bolsa:/i.test(html)) html = await this.pantalla('/common/gen_content.php?op=5&sub=140&pag=1');
+    const filas = [];
+    for (const c of filasTabla(html)) {
+      const m = /^(\d{2})-(\d{2})-(\d{4})$/.exec(c[0] || '');
+      if (!m || c.length < 5) continue;
+      filas.push({
+        fecha: `${m[3]}-${m[2]}-${m[1]}`,
+        exceso: aMinutos(c[1]),
+        estado: c[2],
+        flexible: aMinutos(c[3]),
+        extras: aMinutos(c[4]),
+      });
+    }
+    return filas;
+  }
+
+  /** Solicitudes de horas extras entre dos fechas ISO: [{solicitada, fecha, minutos, observaciones, estado}] */
+  async horasExtras(desde, hasta) {
+    await this.rango(desde, hasta);
+    const html = await this.pantalla('/common/gen_content.php?op=5&sub=113&pag=1');
+    const filas = [];
+    for (const c of filasTabla(html)) {
+      const a = /(\d{2})-(\d{2})-(\d{4})/.exec(c[1] || '');
+      const b = /(\d{2})-(\d{2})-(\d{4})/.exec(c[2] || '');
+      if (!a || !b || !/^\d+:\d{2}$/.test(c[3] || '')) continue;
+      filas.push({
+        solicitada: `${a[3]}-${a[2]}-${a[1]}`,
+        fecha: `${b[3]}-${b[2]}-${b[1]}`,
+        minutos: aMinutos(c[3]),
+        observaciones: c[4],
+        estado: c[5],
+      });
+    }
+    return filas;
+  }
+}
+
+/** Celdas de texto de cada fila <tr> de una tabla HTML. */
+function filasTabla(html) {
+  return html
+    .split(/<tr[^>]*>/i)
+    .slice(1)
+    .map((tr) => [...tr.matchAll(/<td[^>]*>([\s\S]*?)<\/td>/gi)].map((m) => limpiar(m[1])));
+}
+
+/** "08:05" -> 485, "- 11:38" -> -698, "" -> null */
+export function aMinutos(texto) {
+  const m = /(-?)\s*(\d+):(\d{2})/.exec(texto || '');
+  return m ? (m[1] ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : null;
+}
+
+function aPortal(iso) {
+  const [a, m, d] = iso.split('-');
+  return `${d}-${m}-${a}`;
 }
 
 function limpiar(html) {

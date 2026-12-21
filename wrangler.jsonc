@@ -9,5 +9,7 @@
   "triggers": { "crons": ["* * * * *"] },
   // Guarda el horario y el registro. Wrangler crea el espacio KV la primera vez que publicas.
   "kv_namespaces": [{ "binding": "FICHAJE" }],
+  // Icono y manifiesto para instalar el panel como app en el móvil.
+  "assets": { "directory": "./public" },
   "observability": { "enabled": true }
 }

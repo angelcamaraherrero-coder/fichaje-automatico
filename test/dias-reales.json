@@ -1,0 +1,990 @@
+[
+ {
+  "fecha": "2026-10-20",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "12:45:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "23:45:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-21",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "10:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:55:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-22",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-23",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-26",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-27",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-28",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-29",
+  "teoricas": 485,
+  "ordinarias": 5,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "09:05:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-30",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "17:05:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-10-31",
+  "teoricas": 0,
+  "ordinarias": 0,
+  "fichajes": [
+   {
+    "hora": "08:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:40:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-01",
+  "teoricas": 0,
+  "ordinarias": 0,
+  "fichajes": [
+   {
+    "hora": "10:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-02",
+  "teoricas": 0,
+  "ordinarias": 0,
+  "fichajes": [
+   {
+    "hora": "09:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-03",
+  "teoricas": 485,
+  "ordinarias": 5,
+  "fichajes": [
+   {
+    "hora": "17:55:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-04",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "10:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:35:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-05",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:35:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-06",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-09",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-10",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:00:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-11",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "09:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "18:03:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-12",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:05:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "15:15:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-13",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:15:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "16:25:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-16",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "15:45:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-17",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:45:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:05:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:30:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:25:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-18",
+  "teoricas": 485,
+  "ordinarias": 475,
+  "fichajes": [
+   {
+    "hora": "08:50:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:30:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:45:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:30:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:55:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:30:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-19",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:40:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:30:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:55:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:14:35",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-20",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:40:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:05:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:35:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:15:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-23",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:20:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "16:30:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-24",
+  "teoricas": 485,
+  "ordinarias": 440,
+  "fichajes": [
+   {
+    "hora": "08:55:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:30:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "11:05:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:20:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "14:20:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:50:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-25",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:25:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "15:45:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-26",
+  "teoricas": 485,
+  "ordinarias": 429,
+  "fichajes": [
+   {
+    "hora": "08:20:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:30:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:55:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:30:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:35:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "16:24:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-27",
+  "teoricas": 485,
+  "ordinarias": 475,
+  "fichajes": [
+   {
+    "hora": "08:45:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:30:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:45:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:10:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-11-30",
+  "teoricas": 485,
+  "ordinarias": 480,
+  "fichajes": [
+   {
+    "hora": "08:45:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:20:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:40:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:15:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-01",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:05:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:00:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:15:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:00:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:30:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:05:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-02",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "15:45:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-03",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:00:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:30:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:20:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-04",
+  "teoricas": 485,
+  "ordinarias": 480,
+  "fichajes": [
+   {
+    "hora": "07:59:59",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "08:00:00",
+    "es": "S",
+    "incidencia": "Horas Día Libre Disposición"
+   },
+   {
+    "hora": "16:00:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "16:00:01",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-09",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:07:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "16:05:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-10",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:30:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "17:05:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-11",
+  "teoricas": 485,
+  "ordinarias": 465,
+  "fichajes": [
+   {
+    "hora": "08:05:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:30:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:45:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:00:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:20:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "16:35:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-14",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "08:50:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "13:00:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:20:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "17:35:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-15",
+  "teoricas": 485,
+  "ordinarias": 346,
+  "fichajes": [
+   {
+    "hora": "08:55:41",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:10:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:40:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:15:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "14:00:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "15:56:48",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-16",
+  "teoricas": 485,
+  "ordinarias": 374,
+  "fichajes": [
+   {
+    "hora": "08:34:56",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:05:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:35:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:05:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:35:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "15:49:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-17",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:10:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "10:25:00",
+    "es": "S",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "10:45:00",
+    "es": "E",
+    "incidencia": "Descansos"
+   },
+   {
+    "hora": "13:20:00",
+    "es": "S",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "13:45:00",
+    "es": "E",
+    "incidencia": "Comida"
+   },
+   {
+    "hora": "16:06:23",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ },
+ {
+  "fecha": "2026-12-18",
+  "teoricas": 485,
+  "ordinarias": 485,
+  "fichajes": [
+   {
+    "hora": "07:12:00",
+    "es": "E",
+    "incidencia": ""
+   },
+   {
+    "hora": "16:32:00",
+    "es": "S",
+    "incidencia": ""
+   }
+  ]
+ }
+]

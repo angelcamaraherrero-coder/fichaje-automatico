@@ -3,12 +3,13 @@
 // Secretos (npx wrangler secret put NOMBRE):
 //   KB_USER     usuario del portal
 //   KB_PASS     contraseña del portal
-//   PANEL_PIN   clave para entrar al panel (usa una larga)
+//   PANEL_PIN   (opcional) clave para entrar al panel. Si no existe, el panel no pide clave.
 //   NTFY_TOPIC  (opcional) tema de ntfy.sh para recibir avisos en el móvil
 //
 // Almacenamiento: KV "FICHAJE" con las claves "config" y "log".
 
 import { KbClient, TIPOS, UBICACIONES } from './kb.js';
+import { resumenHoy, horasSinContar } from './jornada.js';
 import { PANEL_HTML } from './panel.js';
 
 const ZONA = 'Europe/Madrid';
@@ -18,6 +19,8 @@ const VIAJE = '32_2';
 // y después no se ficha nada más ese día.
 const VIAJE_DESDE = '07:00';
 const VIAJE_HASTA = '19:00';
+const CACHE_HOY = 60; // segundos (mínimo de KV)
+const CACHE_HORAS = 15 * 60;
 
 const CONFIG_INICIAL = {
   activo: false, // empieza en pausa hasta que revises el horario
@@ -30,6 +33,7 @@ const CONFIG_INICIAL = {
   ],
   vacaciones: [],
   viajes: [],
+  horasReales: {}, // {"2026-12-10": 660} minutos realmente trabajados un día de viaje
 };
 
 // ---------- utilidades ----------
@@ -44,6 +48,7 @@ export function ahoraMadrid(d = new Date()) {
       day: '2-digit',
       hour: '2-digit',
       minute: '2-digit',
+      second: '2-digit',
       weekday: 'short',
       hourCycle: 'h23',
     })
@@ -54,10 +59,26 @@ export function ahoraMadrid(d = new Date()) {
   return { fecha: `${p.year}-${p.month}-${p.day}`, hora: `${p.hour}:${p.minute}`, dia: dias[p.weekday] };
 }
 
+/** Segundos desde la medianoche de Madrid. */
+function segundosMadrid(d = new Date()) {
+  const [h, m, s] = new Intl.DateTimeFormat('en-GB', { timeZone: ZONA, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .format(d)
+    .split(':')
+    .map(Number);
+  return h * 3600 + m * 60 + s;
+}
+
+function sumarDias(iso, n) {
+  const d = new Date(iso + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
 async function leerConfig(env) {
   const c = (await env.FICHAJE.get('config', 'json')) || structuredClone(CONFIG_INICIAL);
   c.viajes ??= [];
   c.vacaciones ??= [];
+  c.horasReales ??= {};
   return c;
 }
 
@@ -119,6 +140,11 @@ function validarConfig(c) {
     }),
     vacaciones: fechas(c.vacaciones),
     viajes: fechas(c.viajes),
+    horasReales: Object.fromEntries(
+      Object.entries(c.horasReales || {})
+        .filter(([d, m]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(m) > 0 && Number(m) <= 24 * 60)
+        .map(([d, m]) => [d, Math.round(Number(m))]),
+    ),
   };
   for (const f of limpio.fichajes) {
     if (f.tipo === VIAJE) throw new Error('El «Viaje» no se programa en el horario: añade el día en «Días de viaje»');
@@ -169,6 +195,7 @@ async function tick(env, cuando = new Date()) {
     const base = { cuando: `${ahora.fecha} ${ahora.hora}`, tipo: f.tipo, nombre: TIPOS[f.tipo], origen: 'automático' };
     try {
       const mensaje = await ficharConReintentos(env, f.tipo, f.ubicacion);
+      await env.FICHAJE.delete('cache-hoy');
       registros.push({ ...base, ok: true, mensaje });
       await avisar(env, `Fichado: ${TIPOS[f.tipo]}`, `${ahora.hora} · ${mensaje}`);
     } catch (e) {
@@ -184,6 +211,88 @@ async function tick(env, cuando = new Date()) {
   await anotar(env, registros);
 }
 
+// ---------- datos del portal (con caché) ----------
+
+async function conCache(env, clave, segundos, refrescar, calcular) {
+  if (!refrescar) {
+    const c = await env.FICHAJE.get(clave, 'json');
+    if (c) return c;
+  }
+  const valor = await calcular();
+  await env.FICHAJE.put(clave, JSON.stringify(valor), { expirationTtl: Math.max(60, segundos) });
+  return valor;
+}
+
+/** Fichajes de hoy tal como están en el portal. */
+async function datosHoy(env, refrescar = false) {
+  const { fecha } = ahoraMadrid();
+  return conCache(env, 'cache-hoy', CACHE_HOY, refrescar, async () => {
+    const kb = new KbClient(env.KB_USER, env.KB_PASS);
+    await kb.login();
+    const [dia] = await kb.fichajes(fecha, fecha);
+    return { fecha, dia: dia?.fecha === fecha ? dia : null, leido: Date.now() };
+  });
+}
+
+/** Resumen de hoy calculado al momento (el tiempo corre aunque los datos vengan de la caché). */
+async function hoy(env, refrescar = false) {
+  const datos = await datosHoy(env, refrescar);
+  const ahora = new Date();
+  const horas = await env.FICHAJE.get('cache-horas', 'json');
+  const teoricasDefecto = horas?.teoricasHabituales ?? 485;
+  return {
+    fecha: datos.fecha,
+    ahora: ahora.getTime(),
+    leido: datos.leido,
+    ...resumenHoy(datos.dia, segundosMadrid(ahora), ahora.getTime(), teoricasDefecto),
+  };
+}
+
+/** Saldos, solicitudes de horas extras y horas hechas sin contar. */
+async function horas(env, refrescar = false) {
+  const config = await leerConfig(env);
+  const datos = await conCache(env, 'cache-horas', CACHE_HORAS, refrescar, async () => {
+    const { fecha } = ahoraMadrid();
+    const kb = new KbClient(env.KB_USER, env.KB_PASS);
+    await kb.login();
+    const saldos = await kb.saldos();
+    const desde = sumarDias(fecha, -40);
+    const dias = await kb.fichajes(desde, fecha);
+    const bolsa = await kb.bolsa(desde, sumarDias(fecha, -1));
+    const solicitudes = await kb.horasExtras(sumarDias(fecha, -365), fecha);
+    const teoricas = dias.map((d) => d.teoricas).filter((t) => t != null);
+    return {
+      saldos,
+      dias,
+      bolsa,
+      solicitudes,
+      teoricasHabituales: teoricas.length ? teoricas[teoricas.length - 1] : 485,
+      leido: Date.now(),
+      hoy: fecha,
+    };
+  });
+  const pendientes = datos.solicitudes.filter((s) => !/acept|rechaz|denegad|anulad/i.test(s.estado));
+  const rechazadas = datos.solicitudes.filter((s) => /rechaz|denegad/i.test(s.estado)).slice(0, 5);
+  const sinContar = horasSinContar({
+    bolsa: datos.bolsa,
+    dias: datos.dias,
+    solicitudes: datos.solicitudes,
+    horasReales: config.horasReales,
+    hoy: datos.hoy,
+  });
+  return {
+    saldos: datos.saldos,
+    pendientes,
+    totalPendiente: pendientes.reduce((a, s) => a + s.minutos, 0),
+    rechazadas,
+    ultimas: datos.solicitudes.slice(0, 5),
+    sinContar,
+    totalSinContar: sinContar.reduce((a, d) => a + d.sinPedir, 0),
+    horasReales: config.horasReales,
+    leido: datos.leido,
+  };
+}
+
 // ---------- API y panel ----------
 
 function json(data, status = 200) {
@@ -194,9 +303,9 @@ function json(data, status = 200) {
 }
 
 function pinCorrecto(env, pin) {
+  if (!env.PANEL_PIN) return true; // sin secreto PANEL_PIN el panel es abierto
   const a = new TextEncoder().encode(String(pin || ''));
   const b = new TextEncoder().encode(String(env.PANEL_PIN || ''));
-  if (!b.length) return false;
   let diff = a.length ^ b.length;
   for (let i = 0; i < b.length; i++) diff |= (a[i] ?? 0) ^ b[i];
   return diff === 0;
@@ -219,6 +328,7 @@ async function api(request, env, ruta) {
         ubicaciones: UBICACIONES,
         ahora: ahoraMadrid(),
         avisos: Boolean(env.NTFY_TOPIC),
+        conClave: Boolean(env.PANEL_PIN),
       });
     }
     if (ruta === '/api/config' && request.method === 'PUT') {
@@ -243,12 +353,33 @@ async function api(request, env, ruta) {
         const kb = new KbClient(env.KB_USER, env.KB_PASS);
         await kb.login();
         const mensaje = await kb.fichar(tipo, ubicacion);
+        await env.FICHAJE.delete('cache-hoy');
         await anotar(env, [{ ...base, ok: true, mensaje }]);
         return json({ ok: true, mensaje });
       } catch (e) {
         await anotar(env, [{ ...base, ok: false, mensaje: String(e.message || e) }]);
         throw e;
       }
+    }
+    const refrescar = new URL(request.url).searchParams.has('refrescar');
+    if (ruta === '/api/hoy' && request.method === 'GET') return json(await hoy(env, refrescar));
+    if (ruta === '/api/horas' && request.method === 'GET') return json(await horas(env, refrescar));
+    if (ruta === '/api/widget' && request.method === 'GET') {
+      const h = await hoy(env);
+      const cache = await env.FICHAJE.get('cache-horas', 'json');
+      return json({
+        fecha: h.fecha,
+        ahora: h.ahora,
+        estado: h.estado,
+        teoricas: h.teoricas,
+        trabajado: h.trabajado,
+        restante: h.restante,
+        exceso: h.exceso,
+        salida: h.salida,
+        comido: h.comido,
+        bolsa: cache?.saldos?.flexible ?? null,
+        extras: cache?.saldos?.extras ?? null,
+      });
     }
     if (ruta === '/api/historial' && request.method === 'GET') {
       const kb = new KbClient(env.KB_USER, env.KB_PASS);

@@ -9,6 +9,7 @@ function kv() {
   return {
     async get(k, t) { const v = m.get(k); return v == null ? null : t === 'json' ? JSON.parse(v) : v; },
     async put(k, v) { m.set(k, v); },
+    async delete(k) { m.delete(k); },
   };
 }
 
@@ -153,4 +154,17 @@ test('tras fichar «Viaje» a mano no se ficha nada más ese día', async () => 
 
 test('el «Viaje» no se puede programar en el horario', () => {
   assert.throws(() => validarConfig({ fichajes: [{ hora: '08:00', tipo: '32_2', dias: [1] }] }), /Días de viaje/);
+});
+
+test('sin el secreto PANEL_PIN el panel no pide clave', async () => {
+  const e = env();
+  delete e.PANEL_PIN;
+  const r = await worker.fetch(new Request('https://x/api/estado'), e);
+  assert.equal(r.status, 200);
+  assert.equal((await r.json()).conClave, false);
+});
+
+test('las horas reales de viaje se validan', () => {
+  const c = validarConfig({ fichajes: [], horasReales: { '2026-12-10': 660, x: 5, '2026-12-11': 99999 } });
+  assert.deepEqual(c.horasReales, { '2026-12-10': 660 });
 });

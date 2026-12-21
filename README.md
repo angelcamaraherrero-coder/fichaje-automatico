@@ -1,5 +1,5 @@
 # Fichaje automático
-\n<!-- Despliegue automático: cada cambio en main se publica en Cloudflare. -->
+<!-- Despliegue automático: cada cambio en main se publica en Cloudflare. -->
 
 Ficha por ti en el portal de fichaje (`knorr-bremse-railsystemsespana.vpcloud.es`) a las horas que le indiques: entrada, salida, comida, viajes y el resto de incidencias del «Fichaje Manual».
 

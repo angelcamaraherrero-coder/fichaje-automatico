@@ -8,9 +8,7 @@
   // Se ejecuta cada minuto; el propio Worker decide si toca fichar (hora de España).
   "triggers": { "crons": ["* * * * *"] },
   // Guarda el horario y el registro. Wrangler crea el espacio KV la primera vez que publicas.
-  "kv_namespaces": [{ "binding": "FICHAJE" }],
-  // Icono y manifiesto para instalar el panel como app en el móvil.
-  "assets": { "directory": "./public" },
+  "kv_namespaces": [{ "binding": "FICHAJE", "id": "88e8150357bb484f893b946c4d93d1a6" }],
   "observability": { "enabled": true },
   // Conserva las variables creadas en el panel de Cloudflare (KB_USER) al publicar.
   "keep_vars": true

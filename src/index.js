@@ -14,6 +14,7 @@ import { KbClient, TIPOS, UBICACIONES } from './kb.js';
 import { resumenHoy, horasSinContar } from './jornada.js';
 import { PANEL_HTML } from './panel.js';
 import { leerIcs, clasificar, diasDeViaje } from './calendario.js';
+import { ESTATICOS } from './estaticos.js';
 
 const ZONA = 'Europe/Madrid';
 const MAX_LOG = 100;
@@ -499,6 +500,11 @@ export default {
           'Content-Security-Policy': "default-src 'self'; style-src 'unsafe-inline'; script-src 'unsafe-inline'",
         },
       });
+    }
+    const estatico = ESTATICOS[url.pathname];
+    if (estatico) {
+      const bytes = Uint8Array.from(atob(estatico.base64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { 'Content-Type': estatico.tipo, 'Cache-Control': 'public, max-age=86400' } });
     }
     return new Response('No encontrado', { status: 404 });
   },

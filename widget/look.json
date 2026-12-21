@@ -1,0 +1,59 @@
+{
+  "level": 2,
+  "use": "office",
+  "core": "time left to finish today's workday (hero), estimated exit time, worked of daily hours, hours bank balance and overtime balance",
+  "asked": "",
+  "theme": false,
+  "build": "tea",
+  "things": ["time clock terminal", "punch card", "badge", "workday timeline from entry to exit", "hourglass", "office door sign"],
+  "ideas": [
+    {
+      "name": "Workday rail",
+      "body": "a horizontal rail from entry time to exit time, filled navy up to now, exit time flag at the end",
+      "holds": "rail fill = worked share, right end = exit time, hero above = time left",
+      "detail": "no clock face, no decoration",
+      "own": false,
+      "ground": "#FFFFFF, #0F3D6E, #1D5FA8, #E8EEF6; dark #121821",
+      "type": "default",
+      "rows": "bank and overtime as two labeled figures under the rail",
+      "fit": 5,
+      "calm": false
+    },
+    {
+      "name": "Punch card",
+      "body": "a pale card with a row of punched slots, one per punch of the day, navy ink",
+      "holds": "slots = punches made, hero = time left",
+      "detail": "no texture, flat slots",
+      "own": false,
+      "ground": "#F4EFE3, #1F2A44, #C2410C; dark #1B1F2A",
+      "type": "default",
+      "rows": "punch times in slots",
+      "fit": 3,
+      "calm": false
+    },
+    {
+      "name": "Day ring",
+      "body": "a thick ring that fills as the workday is done, green when complete",
+      "holds": "ring = worked share, center = time left",
+      "detail": "no ticks",
+      "own": false,
+      "ground": "#0F3D6E, #FFFFFF, #4ADE80; dark #0B2A4D",
+      "type": "rounded",
+      "rows": "exit time under the ring",
+      "fit": 4,
+      "calm": false
+    },
+    {
+      "name": "Plain card",
+      "body": "white card, ink text, one blue accent for the bar",
+      "holds": "hero number = time left, thin bar = worked share",
+      "detail": "no object",
+      "own": false,
+      "ground": "#FFFFFF, #111827, #1D5FA8; dark #000000",
+      "type": "default",
+      "rows": "label and value pairs",
+      "fit": 4,
+      "calm": true
+    }
+  ]
+}

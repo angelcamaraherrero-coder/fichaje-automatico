@@ -2,3 +2,12 @@ node_modules/
 .wrangler/
 .dev.vars
 .env
+# Archivos generados por el comprobador del widget
+widget/*.svg
+widget/index.html
+widget/preview.json
+widget/replies.json
+widget/start.js
+widget/.check*
+widget/.rounds.json
+widget/kept/

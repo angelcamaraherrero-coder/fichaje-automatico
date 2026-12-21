@@ -377,6 +377,8 @@ async function api(request, env, ruta) {
         exceso: h.exceso,
         salida: h.salida,
         comido: h.comido,
+        entrada: h.fichajes.find((f) => f.es === 'E')?.hora.slice(0, 5) ?? null,
+        fichajes: h.fichajes.slice(-8).map((f) => ({ hora: f.hora.slice(0, 5), es: f.es, incidencia: f.incidencia })),
         bolsa: cache?.saldos?.flexible ?? null,
         extras: cache?.saldos?.extras ?? null,
       });

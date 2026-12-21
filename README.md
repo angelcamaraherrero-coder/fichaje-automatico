@@ -6,6 +6,23 @@ Funciona como un **Worker de Cloudflare** (gratis): se despierta cada minuto, mi
 
 <img src="docs/panel.png" width="300" alt="Panel">
 
+## Novedades
+
+- **Hoy**: el tiempo que te queda para cumplir la jornada (8:05 u 8:00, según lo que marque el portal ese día), contando en vivo. Muestra también la hora de salida estimada (y la de si paras a comer) y tus fichajes reales de hoy, leídos del portal.
+- **Mis horas**: bolsa de horas, saldo de horas extras, solicitudes **pendientes de aprobar** y **horas hechas sin pedir**. Estas salen de tres sitios: lo que el portal marca como «Horas no solicitadas», los últimos días que el portal aún no ha calculado (tarda 48 h) y los días de viaje en los que apuntes las horas reales.
+- **App en el móvil**: el panel se instala como una app. En iPhone, ábrelo en Safari → Compartir → «Añadir a pantalla de inicio».
+- **Sin clave**: si borras el secreto `PANEL_PIN` en Cloudflare, el panel deja de pedir clave. Ojo: entonces cualquiera que conozca la dirección puede verlo y fichar.
+- **Widget de iPhone** «Mi jornada» (app de Claude, iOS 26.4 o posterior): cuenta atrás de lo que te queda, hora de salida, bolsa y horas extras. Su código está en `widget/`. Necesita el panel sin clave.
+
+### Cómo calcula la jornada
+
+Igual que el portal. Está comprobado contra la columna «Ordinarias» en 44 días reales (`test/dias-reales.json`):
+- Cuenta el tiempo entre cada Entrada y la siguiente Salida.
+- La **comida** descuenta como mínimo **30 min**, aunque comas menos.
+- Los **descansos** no cuentan.
+- Los permisos retribuidos (médico, formación, día de libre disposición…) sí cuentan.
+- Redondea al minuto. Lo que pase de la jornada es exceso: si no lo pides como horas extras, no cuenta.
+
 ## Qué puedes hacer desde el panel
 
 - **Horario programado**: cada fichaje tiene hora, tipo (Entrada, Salida, Inicio/Fin Comida, Descansos…), días de la semana y lugar (Presencial/Teletrabajo). Por ejemplo, puedes tener un horario de viernes distinto.
@@ -40,7 +57,7 @@ npx wrangler login                 # abre el navegador para entrar en Cloudflare
 # Secretos: te los pide uno a uno y se guardan cifrados en Cloudflare (nunca en el código)
 npx wrangler secret put KB_USER    # tu usuario del portal
 npx wrangler secret put KB_PASS    # tu contraseña del portal
-npx wrangler secret put PANEL_PIN  # una clave larga para entrar al panel
+npx wrangler secret put PANEL_PIN  # (opcional) clave para entrar al panel
 
 npx wrangler deploy                # publica; la primera vez crea también el almacenamiento KV
 ```

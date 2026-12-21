@@ -11,5 +11,7 @@
   "kv_namespaces": [{ "binding": "FICHAJE" }],
   // Icono y manifiesto para instalar el panel como app en el móvil.
   "assets": { "directory": "./public" },
-  "observability": { "enabled": true }
+  "observability": { "enabled": true },
+  // Conserva las variables creadas en el panel de Cloudflare (KB_USER) al publicar.
+  "keep_vars": true
 }

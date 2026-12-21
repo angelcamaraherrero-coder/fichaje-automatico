@@ -168,3 +168,36 @@ test('las horas reales de viaje se validan', () => {
   const c = validarConfig({ fichajes: [], horasReales: { '2026-12-10': 660, x: 5, '2026-12-11': 99999 } });
   assert.deepEqual(c.horasReales, { '2026-12-10': 660 });
 });
+
+test('fichaje suelto: se ficha ese día a esa hora, una vez, aunque el horario esté en pausa', async () => {
+  const e = { ...env(), PANEL_PIN: undefined };
+  await conConfig(e, { activo: false, fichajes: [] });
+  const ahora = new Date();
+  // Programar mediante la API un fichaje en el futuro y comprobar que se guarda
+  const r = await worker.fetch(new Request('https://x/api/puntuales', { method: 'POST', body: JSON.stringify({ fecha: '2099-01-01', hora: '17:30', tipo: '10_2' }) }), e);
+  assert.equal(r.status, 200);
+  const pasado = await worker.fetch(new Request('https://x/api/puntuales', { method: 'POST', body: JSON.stringify({ fecha: '2020-01-01', hora: '17:30', tipo: '10_2' }) }), e);
+  assert.equal(pasado.status, 400);
+  assert.ok(ahora);
+
+  // Simular uno para el lunes 14-12-2026 a las 17:30
+  await e.FICHAJE.put('puntuales', JSON.stringify([{ id: 'p1', fecha: '2026-12-14', hora: '17:30', tipo: '10_2', ubicacion: '1' }]));
+  await tick(e, new Date('2026-12-14T16:29:00Z')); // 17:29
+  assert.equal(fichajes().length, 0);
+  await tick(e, new Date('2026-12-14T16:30:00Z')); // 17:30
+  await tick(e, new Date('2026-12-14T16:31:00Z')); // 17:31: no se repite
+  assert.equal(fichajes().length, 1);
+  assert.equal(JSON.parse(fichajes()[0].body).tipo_incidencia, '10_2');
+  assert.deepEqual(await e.FICHAJE.get('puntuales', 'json'), []);
+  assert.equal((await e.FICHAJE.get('log', 'json'))[0].origen, 'programado');
+});
+
+test('fichaje suelto perdido: no se ficha tarde, se avisa', async () => {
+  const e = env();
+  await e.FICHAJE.put('puntuales', JSON.stringify([{ id: 'p1', fecha: '2026-12-14', hora: '17:30', tipo: '10_2', ubicacion: '1' }]));
+  await tick(e, new Date('2026-12-14T16:45:00Z')); // 17:45
+  assert.equal(fichajes().length, 0);
+  const log = await e.FICHAJE.get('log', 'json');
+  assert.equal(log[0].ok, false);
+  assert.deepEqual(await e.FICHAJE.get('puntuales', 'json'), []);
+});

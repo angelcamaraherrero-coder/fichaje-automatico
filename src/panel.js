@@ -123,6 +123,21 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
       <p class="nota oculto" id="viajeHecho">Hoy ya se fichó «Viaje»: no se fichará nada más automáticamente.</p>
     </section>
 
+    <section>
+      <h2>Programar un fichaje</h2>
+      <div class="fila">
+        <input type="date" id="punFecha" style="flex:1">
+        <input type="time" id="punHora" style="flex:1">
+      </div>
+      <div class="fila" style="margin-top:8px">
+        <select id="punTipo" style="flex:1"></select>
+        <select id="punUbi"></select>
+      </div>
+      <button class="grande" id="punBtn" style="margin-top:10px">Programar</button>
+      <ul class="lista" id="punLista" style="margin-top:10px"></ul>
+      <p class="nota">Se ficha solo ese día a esa hora, aunque el horario semanal esté en pausa.</p>
+    </section>
+
     <section id="horas">
       <div class="cab"><h2>Mis horas</h2><button class="sec icono" id="horasRef" aria-label="Actualizar">↻</button></div>
       <div class="tiles">
@@ -346,9 +361,33 @@ function pintarHoras() {
 function opcionesTipos(sel, sinViaje) { return Object.entries(S.tipos).filter(([k]) => !(sinViaje && k === '32_2')).map(([k, v]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
 function opcionesUbi(sel) { return Object.entries(S.ubicaciones).map(([k, v]) => '<option value="' + k + '"' + (k === sel ? ' selected' : '') + '>' + esc(v) + '</option>').join(''); }
 
+function cuandoTxt(f) {
+  if (f === S.ahora.fecha) return 'hoy';
+  const man = new Date(new Date(S.ahora.fecha + 'T12:00:00Z').getTime() + 864e5).toISOString().slice(0, 10);
+  if (f === man) return 'mañana';
+  return new Date(f + 'T12:00:00Z').toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+function pintarPuntuales() {
+  const l = S.puntuales || [];
+  $('punLista').innerHTML = l.length ? l.map((p) =>
+    '<li><span><b>' + p.hora + '</b> ' + esc(S.tipos[p.tipo]) + '<br><span class="gris">' + cuandoTxt(p.fecha) + ' · ' + esc(S.ubicaciones[p.ubicacion]) + '</span></span>' +
+    '<span><button class="peligro punBorrar" data-id="' + esc(p.id) + '" aria-label="Quitar" style="padding:4px 10px">✕</button></span></li>').join('')
+    : '<li class="gris">No hay fichajes programados.</li>';
+}
+
 function proximo() {
+  const p = (S.puntuales || [])[0];
+  const pTxt = p ? 'Próximo: ' + S.tipos[p.tipo] + ' ' + cuandoTxt(p.fecha) + ' a las ' + p.hora : null;
+  const h = proximoHorario();
+  if (!h) return pTxt || (S.config.activo ? 'No hay fichajes programados.' : 'Fichaje automático en pausa.');
+  if (!pTxt) return h.txt;
+  return (p.fecha + ' ' + p.hora) <= h.clave ? pTxt : h.txt;
+}
+
+function proximoHorario() {
   const c = S.config, a = S.ahora;
-  if (!c.activo) return 'Fichaje automático en pausa.';
+  if (!c.activo) return null;
   const base = new Date(a.fecha + 'T00:00:00Z');
   for (let i = 0; i < 15; i++) {
     const d = new Date(base.getTime() + i * 864e5);
@@ -359,13 +398,13 @@ function proximo() {
     if (c.viajes.includes(f) || (C && C.diasViaje.includes(f))) {
       const primera = c.fichajes.filter((x) => x.dias.includes(dia)).map((x) => x.hora).sort()[0] || '08:00';
       const h = primera < '07:00' ? '07:00' : primera > '19:00' ? '19:00' : primera;
-      if (i > 0 || h > a.hora) return 'Próximo: Viaje ' + cuando + ' a las ' + h;
+      if (i > 0 || h > a.hora) return { txt: 'Próximo: Viaje ' + cuando + ' a las ' + h, clave: f + ' ' + h };
       continue;
     }
     const p = c.fichajes.filter((x) => x.dias.includes(dia) && (i > 0 || x.hora > a.hora))[0];
-    if (p) return 'Próximo: ' + S.tipos[p.tipo] + ' ' + cuando + ' a las ' + p.hora;
+    if (p) return { txt: 'Próximo: ' + S.tipos[p.tipo] + ' ' + cuando + ' a las ' + p.hora, clave: f + ' ' + p.hora };
   }
-  return 'No hay fichajes programados.';
+  return null;
 }
 
 function pintar() {
@@ -379,6 +418,9 @@ function pintar() {
   $('hoyTxt').textContent = hoySaltado ? 'Hoy no se fichará' : (c.activo ? 'Ficha solo según tu horario' : 'No ficha nada solo');
   $('saltarHoy').textContent = hoySaltado ? 'Volver a fichar hoy' : 'Hoy no fichar';
   if (!$('manTipo').options.length) { $('manTipo').innerHTML = opcionesTipos('10_1'); $('manUbi').innerHTML = opcionesUbi('1'); }
+  if (!$('punTipo').options.length) { $('punTipo').innerHTML = opcionesTipos('10_2'); $('punUbi').innerHTML = opcionesUbi('1'); }
+  if (!$('punFecha').value) { $('punFecha').value = S.ahora.fecha; $('punFecha').min = S.ahora.fecha; }
+  pintarPuntuales();
 
   $('progs').innerHTML = c.fichajes.length ? c.fichajes.map((f, i) =>
     '<div class="prog" data-i="' + i + '">' +
@@ -438,6 +480,21 @@ $('vacAdd').onclick = () => seguro(() => { const d = $('vacFecha').value; if (!d
 $('vacs').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ vacaciones: S.config.vacaciones.filter((x) => x !== d) }, 'Día quitado')); };
 $('viaAdd').onclick = () => seguro(() => { const d = $('viaFecha').value; if (!d) throw new Error('Elige una fecha'); return guardar({ viajes: [...S.config.viajes, d] }, 'Día de viaje añadido'); });
 $('vias').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ viajes: S.config.viajes.filter((x) => x !== d) }, 'Día de viaje quitado')); };
+$('punBtn').onclick = () => seguro(async () => {
+  const datos = { fecha: $('punFecha').value, hora: $('punHora').value, tipo: $('punTipo').value, ubicacion: $('punUbi').value };
+  if (!datos.fecha || !datos.hora) throw new Error('Elige el día y la hora');
+  const r = await llamar('/api/puntuales', { method: 'POST', body: JSON.stringify(datos) });
+  S.puntuales = r.puntuales; pintarPuntuales(); $('proximo').textContent = proximo();
+  aviso('Programado: ' + S.tipos[datos.tipo] + ' ' + cuandoTxt(datos.fecha) + ' a las ' + datos.hora);
+  $('punHora').value = '';
+});
+$('punLista').onclick = (e) => {
+  const b = e.target.closest('.punBorrar'); if (!b) return;
+  seguro(async () => {
+    const r = await llamar('/api/puntuales?id=' + encodeURIComponent(b.dataset.id), { method: 'DELETE' });
+    S.puntuales = r.puntuales; pintarPuntuales(); $('proximo').textContent = proximo(); aviso('Quitado');
+  });
+};
 $('calRef').onclick = () => cargarCalendario(true);
 $('calLista').onclick = (e) => {
   const b = e.target.closest('.calMarca'); if (!b) return;
@@ -466,7 +523,7 @@ $('probarAviso').onclick = () => seguro(async () => { await llamar('/api/probar-
 
 cargar().catch(() => mostrarLogin());
 setInterval(pintarHoy, 20000);
-setInterval(() => { if (S) llamar('/api/estado').then((d) => { S.ahora = d.ahora; S.log = d.log; $('proximo').textContent = proximo(); }).catch(() => {}); }, 60000);
+setInterval(() => { if (S) llamar('/api/estado').then((d) => { S.ahora = d.ahora; S.log = d.log; S.puntuales = d.puntuales; pintarPuntuales(); $('proximo').textContent = proximo(); }).catch(() => {}); }, 60000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden && S) { cargarHoy(); } });
 </script>
 </body>

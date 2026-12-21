@@ -185,8 +185,93 @@ async function ficharConReintentos(env, tipo, ubicacion, intentos = 3) {
 
 // ---------- tarea programada ----------
 
+// ---------- fichajes sueltos (un día y una hora concretos) ----------
+
+async function leerPuntuales(env) {
+  return (await env.FICHAJE.get('puntuales', 'json')) || [];
+}
+
+async function guardarPuntuales(env, lista) {
+  lista.sort((a, b) => (a.fecha + a.hora).localeCompare(b.fecha + b.hora));
+  await env.FICHAJE.put('puntuales', JSON.stringify(lista));
+}
+
+export function validarPuntual(p, ahora) {
+  if (!p || !/^\d{4}-\d{2}-\d{2}$/.test(p.fecha)) throw new Error('Elige el día');
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(p.hora)) throw new Error('Elige la hora');
+  if (!TIPOS[p.tipo]) throw new Error('Tipo no válido');
+  if (`${p.fecha} ${p.hora}` <= `${ahora.fecha} ${ahora.hora}`) throw new Error('Esa hora ya ha pasado');
+  if (p.tipo === VIAJE && (p.hora < VIAJE_DESDE || p.hora > VIAJE_HASTA)) {
+    throw new Error('El «Viaje» solo se puede fichar entre las 07:00 y las 19:00');
+  }
+  return {
+    id: crypto.randomUUID(),
+    fecha: p.fecha,
+    hora: p.hora,
+    tipo: p.tipo,
+    ubicacion: UBICACIONES[p.ubicacion] ? p.ubicacion : '1',
+  };
+}
+
+/** Ficha una lista y deja constancia en el registro y en el móvil. */
+async function ejecutar(env, ahora, lista, origen) {
+  const registros = [];
+  for (const f of lista) {
+    const base = { cuando: `${ahora.fecha} ${ahora.hora}`, tipo: f.tipo, nombre: TIPOS[f.tipo], origen };
+    try {
+      const mensaje = await ficharConReintentos(env, f.tipo, f.ubicacion);
+      await env.FICHAJE.delete('cache-hoy');
+      registros.push({ ...base, ok: true, mensaje });
+      await avisar(env, `Fichado: ${TIPOS[f.tipo]}`, `${ahora.hora} · ${mensaje}`);
+    } catch (e) {
+      registros.push({ ...base, ok: false, mensaje: String(e.message || e) });
+      await avisar(
+        env,
+        `ERROR al fichar ${TIPOS[f.tipo]}`,
+        `${ahora.hora} · ${e.message}. Ficha a mano o haz una «Solicitud Fichaje» en el portal.`,
+        true,
+      );
+    }
+  }
+  if (registros.length) await anotar(env, registros);
+}
+
+/**
+ * Fichajes sueltos: se fichan en su minuto exacto (nunca después, para no duplicar).
+ * No dependen del interruptor del horario ni de los días sin fichar: los has pedido tú para ese día.
+ */
+async function tickPuntuales(env, ahora) {
+  const lista = await leerPuntuales(env);
+  if (!lista.length) return;
+  const ya = `${ahora.fecha} ${ahora.hora}`;
+  const tocan = lista.filter((p) => `${p.fecha} ${p.hora}` === ya);
+  const perdidos = lista.filter((p) => `${p.fecha} ${p.hora}` < ya);
+  if (!tocan.length && !perdidos.length) return;
+  // Se quitan de la lista ANTES de fichar, para que nunca se repitan.
+  await guardarPuntuales(env, lista.filter((p) => `${p.fecha} ${p.hora}` > ya));
+
+  const registros = perdidos.map((p) => ({
+    cuando: `${p.fecha} ${p.hora}`, tipo: p.tipo, nombre: TIPOS[p.tipo], origen: 'programado', ok: false,
+    mensaje: 'No se fichó: el servidor no se ejecutó a esa hora. Ficha a mano o haz una «Solicitud Fichaje».',
+  }));
+  for (const r of registros) await avisar(env, `NO se fichó ${r.nombre}`, `${r.cuando} · ${r.mensaje}`, true);
+  if (registros.length) await anotar(env, registros);
+  if (!tocan.length) return;
+
+  if (viajeHoyYaFichado(await leerLog(env), ahora.fecha)) {
+    await anotar(env, tocan.map((p) => ({
+      cuando: ya, tipo: p.tipo, nombre: TIPOS[p.tipo], origen: 'programado', ok: false,
+      mensaje: 'No se fichó: hoy ya se fichó «Viaje» y el manual dice que no se ficha nada más.',
+    })));
+    return;
+  }
+  await ejecutar(env, ahora, tocan, 'programado');
+}
+
 async function tick(env, cuando = new Date()) {
   const ahora = ahoraMadrid(cuando);
+  await tickPuntuales(env, ahora);
+
   const config = await leerConfig(env);
   if (!config.activo || config.vacaciones.includes(ahora.fecha)) return;
 
@@ -207,26 +292,7 @@ async function tick(env, cuando = new Date()) {
     tocan = config.fichajes.filter((f) => f.hora === ahora.hora && f.dias.includes(ahora.dia));
   }
   if (!tocan.length) return;
-
-  const registros = [];
-  for (const f of tocan) {
-    const base = { cuando: `${ahora.fecha} ${ahora.hora}`, tipo: f.tipo, nombre: TIPOS[f.tipo], origen: 'automático' };
-    try {
-      const mensaje = await ficharConReintentos(env, f.tipo, f.ubicacion);
-      await env.FICHAJE.delete('cache-hoy');
-      registros.push({ ...base, ok: true, mensaje });
-      await avisar(env, `Fichado: ${TIPOS[f.tipo]}`, `${ahora.hora} · ${mensaje}`);
-    } catch (e) {
-      registros.push({ ...base, ok: false, mensaje: String(e.message || e) });
-      await avisar(
-        env,
-        `ERROR al fichar ${TIPOS[f.tipo]}`,
-        `${ahora.hora} · ${e.message}. Ficha a mano o haz una «Solicitud Fichaje» en el portal.`,
-        true,
-      );
-    }
-  }
-  await anotar(env, registros);
+  await ejecutar(env, ahora, tocan, 'automático');
 }
 
 // ---------- datos del portal (con caché) ----------
@@ -408,6 +474,7 @@ async function api(request, env, ruta) {
     if (ruta === '/api/estado' && request.method === 'GET') {
       return json({
         config: await leerConfig(env),
+        puntuales: await leerPuntuales(env),
         log: await leerLog(env),
         viajeHecho: viajeHoyYaFichado(await leerLog(env), ahoraMadrid().fecha),
         tipos: TIPOS,
@@ -417,6 +484,23 @@ async function api(request, env, ruta) {
         conClave: Boolean(env.PANEL_PIN),
         calendario: Boolean(env.ICAL_URL),
       });
+    }
+    if (ruta === '/api/puntuales' && request.method === 'POST') {
+      const lista = await leerPuntuales(env);
+      if (lista.length >= 100) return json({ error: 'Demasiados fichajes programados' }, 400);
+      let nuevo;
+      try { nuevo = validarPuntual(await request.json(), ahoraMadrid()); } catch (e) { return json({ error: e.message }, 400); }
+      const repetido = lista.find((p) => p.fecha === nuevo.fecha && p.hora === nuevo.hora && p.tipo === nuevo.tipo);
+      if (repetido) return json({ error: 'Ese fichaje ya está programado' }, 400);
+      lista.push(nuevo);
+      await guardarPuntuales(env, lista);
+      return json({ ok: true, puntuales: lista });
+    }
+    if (ruta === '/api/puntuales' && request.method === 'DELETE') {
+      const id = new URL(request.url).searchParams.get('id');
+      const lista = (await leerPuntuales(env)).filter((p) => p.id !== id);
+      await guardarPuntuales(env, lista);
+      return json({ ok: true, puntuales: lista });
     }
     if (ruta === '/api/config' && request.method === 'PUT') {
       const config = validarConfig(await request.json());

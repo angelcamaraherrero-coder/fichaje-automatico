@@ -175,6 +175,13 @@ export const PANEL_HTML = /* html */ `<!DOCTYPE html>
         <p class="nota" style="margin:10px 0 8px">Ese día solo se pulsa «Viaje», una vez, a la hora de tu primer fichaje (entre 07:00 y 19:00), y no se ficha nada más. En fin de semana o festivo necesitas antes un cambio de horario aprobado.</p>
         <div class="fila"><input type="date" id="viaFecha"><button class="sec" id="viaAdd">Añadir</button></div>
         <div class="chips" id="vias"></div>
+        <div id="calBloque" class="oculto">
+          <h3 style="margin:16px 0 4px">Del calendario KNORR-BREMSE <button class="sec" id="calRef" style="float:right;padding:4px 10px">↻</button></h3>
+          <p class="nota" style="margin:0 0 6px">Los eventos de todo el día cuentan como viaje. Si uno no lo es (una cena, un festivo…), pulsa «No es viaje».</p>
+          <p class="nota err oculto" id="calError"></p>
+          <ul class="lista" id="calLista"></ul>
+        </div>
+        <p class="nota" id="calSin">Puedes conectar tu calendario de iCloud: mira «Calendario» en el README.</p>
       </details>
     </section>
 
@@ -205,6 +212,7 @@ const DIAS = ['L','M','X','J','V','S','D'];
 let S = null;   // configuración y registro
 let H = null;   // hoy
 let M = null;   // mis horas
+let C = null;   // calendario
 let pin = localStorage.getItem('pin') || '';
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -232,6 +240,35 @@ async function cargar() {
   pintar();
   cargarHoy();
   cargarHoras();
+  cargarCalendario();
+}
+
+// ---------- Calendario ----------
+async function cargarCalendario(refrescar) {
+  if (!S.calendario) return;
+  try { C = await llamar('/api/calendario' + (refrescar ? '?refrescar=1' : '')); pintarCalendario(); $('proximo').textContent = proximo(); }
+  catch (e) { $('calError').textContent = 'No se pudo leer el calendario: ' + e.message; $('calError').classList.remove('oculto'); $('calBloque').classList.remove('oculto'); }
+}
+
+function pintarCalendario() {
+  $('calBloque').classList.toggle('oculto', !S.calendario);
+  $('calSin').classList.toggle('oculto', !!S.calendario);
+  if (!C) return;
+  $('calError').classList.toggle('oculto', !C.error);
+  $('calError').textContent = C.error ? 'Usando la última copia: ' + C.error : '';
+  const ev = C.eventos.filter((e) => e.fin >= C.hoy || e.viaje).slice(-25);
+  $('calLista').innerHTML = ev.length ? ev.map((e) => {
+    const fechas = dd(e.inicio) + (e.fin !== e.inicio ? ' – ' + dd(e.fin) : '') + (e.hora ? ' · ' + e.hora : '');
+    let detalle = '';
+    if (e.dias && e.dias.length) {
+      const sinViaje = e.dias.filter((d) => !d.viajeFichado).map((d) => dd(d.fecha).slice(0, 5));
+      detalle = sinViaje.length ? '<br><span class="err">Sin «Viaje» en el portal: ' + sinViaje.join(', ') + '</span>' : '<br><span class="ok">«Viaje» fichado en el portal</span>';
+      const sinHoras = e.dias.filter((d) => d.real == null).length;
+      if (sinHoras) detalle += '<br><span class="gris">Apunta las horas reales de ' + sinHoras + (sinHoras === 1 ? ' día' : ' días') + ' en «Mis horas»</span>';
+    }
+    const boton = '<button class="sec calMarca" data-uid="' + esc(e.uid) + '" data-v="' + (e.viaje ? '0' : '1') + '" style="padding:4px 10px;font-size:13px">' + (e.viaje ? 'No es viaje' : 'Es viaje') + '</button>';
+    return '<li><span>' + (e.viaje ? '✈️ ' : '📌 ') + esc(e.titulo) + '<br><span class="gris">' + fechas + (e.manual ? ' · cambiado a mano' : '') + '</span>' + detalle + '</span><span>' + boton + '</span></li>';
+  }).join('') : '<li class="gris">No hay eventos próximos.</li>';
 }
 
 // ---------- Hoy ----------
@@ -319,7 +356,7 @@ function proximo() {
     if (c.vacaciones.includes(f)) continue;
     if (i === 0 && H && H.viaje) continue;
     const cuando = i === 0 ? 'hoy' : i === 1 ? 'mañana' : d.toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'short', timeZone: 'UTC' });
-    if (c.viajes.includes(f)) {
+    if (c.viajes.includes(f) || (C && C.diasViaje.includes(f))) {
       const primera = c.fichajes.filter((x) => x.dias.includes(dia)).map((x) => x.hora).sort()[0] || '08:00';
       const h = primera < '07:00' ? '07:00' : primera > '19:00' ? '19:00' : primera;
       if (i > 0 || h > a.hora) return 'Próximo: Viaje ' + cuando + ' a las ' + h;
@@ -360,6 +397,7 @@ function pintar() {
     '<li><span class="' + (l.ok ? 'ok' : 'err') + '">' + (l.ok ? '✔' : '✘') + ' ' + esc(l.nombre) + '</span> <span class="gris">· ' + esc(l.cuando) + ' · ' + esc(l.origen) + '</span><br><span class="gris">' + esc(l.mensaje) + '</span></li>').join('')
     : '<li class="gris">Todavía no ha fichado nada.</li>';
   $('probarAviso').classList.toggle('oculto', !S.avisos);
+  pintarCalendario();
   pintarHoras();
 }
 
@@ -400,6 +438,14 @@ $('vacAdd').onclick = () => seguro(() => { const d = $('vacFecha').value; if (!d
 $('vacs').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ vacaciones: S.config.vacaciones.filter((x) => x !== d) }, 'Día quitado')); };
 $('viaAdd').onclick = () => seguro(() => { const d = $('viaFecha').value; if (!d) throw new Error('Elige una fecha'); return guardar({ viajes: [...S.config.viajes, d] }, 'Día de viaje añadido'); });
 $('vias').onclick = (e) => { const d = e.target.dataset.d; if (d) seguro(() => guardar({ viajes: S.config.viajes.filter((x) => x !== d) }, 'Día de viaje quitado')); };
+$('calRef').onclick = () => cargarCalendario(true);
+$('calLista').onclick = (e) => {
+  const b = e.target.closest('.calMarca'); if (!b) return;
+  seguro(async () => {
+    await guardar({ marcasCalendario: { ...S.config.marcasCalendario, [b.dataset.uid]: b.dataset.v === '1' } }, b.dataset.v === '1' ? 'Marcado como viaje' : 'Marcado como no viaje');
+    await cargarCalendario();
+  });
+};
 $('realAdd').onclick = () => seguro(() => {
   const d = $('realFecha').value, t = $('realHoras').value;
   if (!d || !t) throw new Error('Elige el día y las horas trabajadas');

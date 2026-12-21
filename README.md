@@ -76,6 +76,22 @@ npx wrangler kv namespace create FICHAJE
 2. `npx wrangler secret put NTFY_TOPIC` y escribe ese mismo nombre.
 3. En el panel pulsa «Probar aviso al móvil».
 
+### Calendario KNORR-BREMSE de iCloud (opcional)
+
+Si apuntas los viajes en el calendario de Apple, la herramienta los lee sola:
+
+- Un evento de **todo el día** (del día tal al día cual) cuenta como **viaje** todos esos días: ese día solo se ficha «Viaje», una vez.
+- Los eventos con hora, o con palabras como «cena», «comida», «fiesta», «Navidad» o «vacaciones», salen solo como aviso.
+- Si alguno está mal clasificado, en el panel (Días de viaje → Del calendario KNORR-BREMSE) pulsa «Es viaje» o «No es viaje».
+- En los viajes ya pasados te avisa si en el portal falta el fichaje «Viaje» y si te faltan por apuntar las horas reales.
+
+Para conectarlo:
+
+1. En el iPhone abre **Calendario → Calendarios**, toca la ⓘ junto a **KNORR-BREMSE** y activa **Calendario público**. Toca «Compartir enlace…» y cópialo (empieza por `webcal://`).
+2. En Cloudflare: tu Worker → **Settings → Variables and Secrets → Add**, tipo **Secret**, nombre `ICAL_URL`, y pega el enlace.
+
+El enlace no se guarda en el código. Ojo: cualquiera que tenga ese enlace puede ver ese calendario, así que no lo compartas.
+
 ### Comprobar el acceso al portal sin fichar
 
 ```bash

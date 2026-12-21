@@ -5,12 +5,15 @@
 //   KB_PASS     contraseña del portal
 //   PANEL_PIN   (opcional) clave para entrar al panel. Si no existe, el panel no pide clave.
 //   NTFY_TOPIC  (opcional) tema de ntfy.sh para recibir avisos en el móvil
+//   ICAL_URL    (opcional) enlace público (webcal:// o https://) del calendario KNORR-BREMSE de iCloud.
+//               Sus eventos de todo el día cuentan como días de viaje.
 //
 // Almacenamiento: KV "FICHAJE" con las claves "config" y "log".
 
 import { KbClient, TIPOS, UBICACIONES } from './kb.js';
 import { resumenHoy, horasSinContar } from './jornada.js';
 import { PANEL_HTML } from './panel.js';
+import { leerIcs, clasificar, diasDeViaje } from './calendario.js';
 
 const ZONA = 'Europe/Madrid';
 const MAX_LOG = 100;
@@ -21,6 +24,7 @@ const VIAJE_DESDE = '07:00';
 const VIAJE_HASTA = '19:00';
 const CACHE_HOY = 60; // segundos (mínimo de KV)
 const CACHE_HORAS = 15 * 60;
+const CACHE_CAL = 60 * 60;
 
 const CONFIG_INICIAL = {
   activo: false, // empieza en pausa hasta que revises el horario
@@ -34,6 +38,7 @@ const CONFIG_INICIAL = {
   vacaciones: [],
   viajes: [],
   horasReales: {}, // {"2026-12-10": 660} minutos realmente trabajados un día de viaje
+  marcasCalendario: {}, // {uid: true|false} corrige a mano si un evento del calendario es viaje
 };
 
 // ---------- utilidades ----------
@@ -79,6 +84,7 @@ async function leerConfig(env) {
   c.viajes ??= [];
   c.vacaciones ??= [];
   c.horasReales ??= {};
+  c.marcasCalendario ??= {};
   return c;
 }
 
@@ -145,6 +151,11 @@ function validarConfig(c) {
         .filter(([d, m]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(m) > 0 && Number(m) <= 24 * 60)
         .map(([d, m]) => [d, Math.round(Number(m))]),
     ),
+    marcasCalendario: Object.fromEntries(
+      Object.entries(c.marcasCalendario || {})
+        .filter(([uid, v]) => uid.length <= 300 && typeof v === 'boolean')
+        .slice(0, 500),
+    ),
   };
   for (const f of limpio.fichajes) {
     if (f.tipo === VIAJE) throw new Error('El «Viaje» no se programa en el horario: añade el día en «Días de viaje»');
@@ -181,8 +192,14 @@ async function tick(env, cuando = new Date()) {
   // Si hoy ya se fichó «Viaje» (a mano o automático) no se ficha nada más.
   if (viajeHoyYaFichado(await leerLog(env), ahora.fecha)) return;
 
+  // Solo se mira el calendario si este minuto hay algo que fichar.
+  const algoAhora =
+    horaViaje(config, ahora.dia) === ahora.hora ||
+    config.fichajes.some((f) => f.hora === ahora.hora && f.dias.includes(ahora.dia));
+  if (!algoAhora) return;
+
   let tocan;
-  if (config.viajes.includes(ahora.fecha)) {
+  if (await esDiaDeViaje(env, config, ahora.fecha)) {
     // Día de viaje: solo el botón «Viaje», una vez.
     tocan = horaViaje(config, ahora.dia) === ahora.hora ? [{ tipo: VIAJE, ubicacion: '1' }] : [];
   } else {
@@ -293,6 +310,74 @@ async function horas(env, refrescar = false) {
   };
 }
 
+// ---------- calendario ----------
+
+/** Descarga y lee el calendario (1 h de caché; si falla, usa la última copia buena). */
+async function eventosCalendario(env, refrescar = false) {
+  if (!env.ICAL_URL) return null;
+  if (!refrescar) {
+    const c = await env.FICHAJE.get('cache-cal', 'json');
+    if (c) return c;
+  }
+  try {
+    const url = env.ICAL_URL.trim().replace(/^webcal:\/\//i, 'https://');
+    const r = await fetch(url, { headers: { 'User-Agent': 'fichaje-automatico' } });
+    if (!r.ok) throw new Error(`El calendario respondió ${r.status}`);
+    const texto = await r.text();
+    if (!texto.includes('BEGIN:VCALENDAR')) throw new Error('El enlace no es un calendario .ics');
+    const datos = { eventos: leerIcs(texto), leido: Date.now() };
+    await env.FICHAJE.put('cache-cal', JSON.stringify(datos), { expirationTtl: CACHE_CAL });
+    await env.FICHAJE.put('cal-respaldo', JSON.stringify(datos));
+    return datos;
+  } catch (e) {
+    const respaldo = await env.FICHAJE.get('cal-respaldo', 'json');
+    if (respaldo) return { ...respaldo, error: String(e.message || e) };
+    throw e;
+  }
+}
+
+/** ¿Es día de viaje? Lo marcado a mano en el panel o un viaje del calendario. */
+async function esDiaDeViaje(env, config, fecha) {
+  if (config.viajes.includes(fecha)) return true;
+  try {
+    const cal = await eventosCalendario(env);
+    if (!cal) return false;
+    return diasDeViaje(clasificar(cal.eventos, { desde: fecha, hasta: fecha, marcas: config.marcasCalendario })).includes(fecha);
+  } catch (e) {
+    await avisar(env, 'No se pudo leer el calendario', `${e.message}. Hoy se usa solo la lista de días de viaje del panel.`, true);
+    return false;
+  }
+}
+
+async function calendario(env, refrescar = false) {
+  if (!env.ICAL_URL) return { configurado: false, eventos: [] };
+  const config = await leerConfig(env);
+  const { fecha } = ahoraMadrid();
+  const cal = await eventosCalendario(env, refrescar);
+  const eventos = clasificar(cal.eventos, { desde: sumarDias(fecha, -45), hasta: sumarDias(fecha, 120), marcas: config.marcasCalendario });
+  const horasCache = await env.FICHAJE.get('cache-horas', 'json');
+  const porDia = Object.fromEntries((horasCache?.dias || []).map((d) => [d.fecha, d]));
+  return {
+    configurado: true,
+    leido: cal.leido,
+    error: cal.error || null,
+    hoy: fecha,
+    eventos: eventos.map((e) => {
+      // Contraste con el portal: qué días del viaje ya pasados tienen fichado «Viajes».
+      const dias = [];
+      if (e.viaje) {
+        for (let d = e.inicio, n = 0; d <= e.fin && d < fecha && n < 60; d = sumarDias(d, 1), n++) {
+          const p = porDia[d];
+          if (!p) continue;
+          dias.push({ fecha: d, viajeFichado: p.fichajes.some((f) => /viaje/i.test(f.incidencia)), ordinarias: p.ordinarias, real: config.horasReales[d] ?? null });
+        }
+      }
+      return { ...e, dias };
+    }),
+    diasViaje: diasDeViaje(eventos),
+  };
+}
+
 // ---------- API y panel ----------
 
 function json(data, status = 200) {
@@ -329,6 +414,7 @@ async function api(request, env, ruta) {
         ahora: ahoraMadrid(),
         avisos: Boolean(env.NTFY_TOPIC),
         conClave: Boolean(env.PANEL_PIN),
+        calendario: Boolean(env.ICAL_URL),
       });
     }
     if (ruta === '/api/config' && request.method === 'PUT') {
@@ -362,6 +448,7 @@ async function api(request, env, ruta) {
       }
     }
     const refrescar = new URL(request.url).searchParams.has('refrescar');
+    if (ruta === '/api/calendario' && request.method === 'GET') return json(await calendario(env, refrescar));
     if (ruta === '/api/hoy' && request.method === 'GET') return json(await hoy(env, refrescar));
     if (ruta === '/api/horas' && request.method === 'GET') return json(await horas(env, refrescar));
     if (ruta === '/api/widget' && request.method === 'GET') {
